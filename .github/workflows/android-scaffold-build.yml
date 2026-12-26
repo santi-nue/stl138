@@ -2,7 +2,17 @@ name: Scaffold and Build Kotlin Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'App name, for example: My Notes'
+        required: true
+        default: 'ScaffoldApp'
+        type: string
   
+    
+
+permissions:
+  contents: write
 
 jobs:
   scaffold:
@@ -13,30 +23,40 @@ jobs:
 
       - name: Create Android project
         uses: ./.github/actions/scaffold-android
-
-      - name: Upload generated project
-        uses: actions/upload-artifact@v4
         with:
-          name: android-project
-          path: |
-            app
-            build.gradle.kts
-            settings.gradle.kts
-            gradle.properties
-            gradle
-            gradlew
+          app_name: ${{ inputs.app_name || 'ScaffoldApp' }}
+
+      - name: Commit generated files
+        env:
+          APP_NAME: ${{ inputs.app_name || 'ScaffoldApp' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            app \
+            build.gradle.kts \
+            settings.gradle.kts \
+            gradle.properties \
+            gradle \
+            gradlew \
             gradlew.bat
-          if-no-files-found: error
+
+          if git diff --cached --quiet; then
+            echo "No scaffold changes to commit."
+          else
+            git commit -m "Scaffold Kotlin Android app: $APP_NAME"
+            git push
+          fi
 
   build:
     needs: scaffold
     runs-on: ubuntu-latest
     steps:
-      - name: Download generated project
-        uses: actions/download-artifact@v4
+      - name: Checkout latest branch
+        uses: actions/checkout@v4
         with:
-          name: android-project
-          path: .
+          ref: ${{ github.ref_name }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
