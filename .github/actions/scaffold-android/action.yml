@@ -1,11 +1,16 @@
 name: Scaffold Kotlin Android App
-description: Creates a minimal Kotlin Android project from an app name and Gradle wrapper.
+description: Creates a minimal Kotlin Android project from an app name and optional package name.
 
 inputs:
   app_name:
     description: Name of the Android app
     required: true
     default: ScaffoldApp
+
+  package_name:
+    description: 'Android package name, for example: com.mycompany.myapp'
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -28,6 +33,7 @@ runs:
       shell: bash
       env:
         APP_NAME: ${{ inputs.app_name }}
+        PACKAGE_NAME: ${{ inputs.package_name }}
       run: |
         set -euo pipefail
 
@@ -40,7 +46,17 @@ runs:
           [0-9]*) LOWER_NAME="app$LOWER_NAME" ;;
         esac
 
-        PACKAGE="com.example.$LOWER_NAME"
+        if [ -n "${PACKAGE_NAME:-}" ]; then
+          PACKAGE="$(printf '%s' "$PACKAGE_NAME" \
+            | tr '[:upper:]' '[:lower:]' \
+            | tr -cd 'a-z0-9.' \
+            | sed -E 's/\.+/./g; s/^\.//; s/\.$//')"
+        else
+          PACKAGE=""
+        fi
+
+        [ -n "$PACKAGE" ] || PACKAGE="com.example.$LOWER_NAME"
+
         PACKAGE_PATH="app/src/main/java/$(printf '%s' "$PACKAGE" | tr '.' '/')"
 
         mkdir -p "$PACKAGE_PATH"
